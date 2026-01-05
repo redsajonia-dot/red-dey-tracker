@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Red & Dey Finance Tracker</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="theme-color" content="#0b1020">
+  <style>
+    :root{--bg:#0b1020;--panel:#0f1733;--muted:#98a2b3;--text:#e6edf7;--border:rgba(255,255,255,.08)}
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(1200px 600px at 10% 0%, #16214a 0%, var(--bg) 55%);color:var(--text);
+         font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,Inter,Helvetica,Arial;}
+    header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);
+      position:sticky;top:0;background:rgba(11,16,32,.85);backdrop-filter:blur(10px)}
+    h1{font-size:16px;margin:0}
+    .sub{font-size:12px;color:var(--muted)}
+    .wrap{display:grid;grid-template-columns:320px 1fr;min-height:calc(100vh - 56px)}
+    nav{border-right:1px solid var(--border);padding:14px}
+    main{padding:14px}
+    .card{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:12px}
+    label{color:var(--muted);font-size:12px}
+    input,select{border:1px solid var(--border);background:rgba(255,255,255,.05);color:var(--text);border-radius:10px;padding:8px 10px;outline:none}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .btn{appearance:none;border:1px solid var(--border);background:rgba(255,255,255,.06);color:var(--text);
+      padding:8px 10px;border-radius:10px;cursor:pointer;font-weight:600}
+    .btn.primary{border-color:rgba(120,200,255,.35);background:rgba(120,200,255,.12)}
+    .pill{display:inline-flex;gap:6px;align-items:center;padding:5px 8px;border-radius:999px;border:1px solid var(--border);
+      background:rgba(255,255,255,.04);font-size:12px;color:var(--muted)}
+    .dot{width:8px;height:8px;border-radius:99px;background:var(--muted)}
+    .dot.ok{background:#7dffb2} .dot.bad{background:#ff6b6b} .dot.wait{background:#ffd166}
+    table{width:100%;border-collapse:separate;border-spacing:0}
+    th,td{padding:10px 8px;border-bottom:1px solid var(--border);text-align:left}
+    th{font-size:12px;color:var(--muted);font-weight:700}
+    .right{text-align:right}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+    .note{font-size:12px;color:var(--muted)}
+    .muted{color:var(--muted)}
+    @media (max-width: 920px){.wrap{grid-template-columns:1fr}nav{border-right:none;border-bottom:1px solid var(--border)}}
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Red & Dey Finance Tracker</h1>
+    <div class="sub">PWA-ready • Offline-first • Google Sheets merge-sync (no overwrite)</div>
+  </div>
+  <div class="row">
+    <span class="pill"><span class="dot wait" id="dot"></span><span id="status">Not connected</span></span>
+    <button class="btn" id="pullBtn">Pull</button>
+    <button class="btn primary" id="pushBtn">Push</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav>
+    <div class="card">
+      <div style="font-weight:800;margin-bottom:6px">Google Sheets Sync</div>
+      <div class="row">
+        <div style="flex:1;min-width:240px">
+          <label>Web App URL</label><br/>
+          <input id="apiUrl" style="width:100%" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+        <div style="flex:1;min-width:240px">
+          <label>API Key</label><br/>
+          <input id="apiKey" style="width:100%" placeholder="your_secret_key">
+        </div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary" id="testBtn">Test</button>
+        <select id="autoPull">
+          <option value="0">Auto-pull Off</option>
+          <option value="15">Auto-pull 15s</option>
+          <option value="30" selected>Auto-pull 30s</option>
+          <option value="60">Auto-pull 60s</option>
+        </select>
+      </div>
+      <div class="note" id="out"></div>
+      <div class="note" style="margin-top:8px">
+        <b>How multi-device “real-time” works:</b><br/>
+        Each device auto-pulls from the same Google Sheet every X seconds, so dashboards converge quickly.
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:800;margin-bottom:6px">Quick Add (offline-safe)</div>
+      <div class="row">
+        <div style="flex:1;min-width:130px">
+          <label>Date</label><br/><input id="d" type="date">
+        </div>
+        <div style="flex:1;min-width:130px">
+          <label>Person</label><br/>
+          <select id="p"><option>Red</option><option>Dey</option></select>
+        </div>
+      </div>
+      <div class="row">
+        <div style="flex:1;min-width:130px">
+          <label>Type</label><br/>
+          <select id="t"><option value="expense">Expense</option><option value="income">Income</option></select>
+        </div>
+        <div style="flex:1;min-width:130px">
+          <label>Category</label><br/><input id="c" placeholder="Groceries / Travel / Sinking Funds">
+        </div>
+      </div>
+      <div class="row">
+        <div style="flex:1;min-width:130px">
+          <label>Amount</label><br/><input id="a" type="number" step="0.01">
+        </div>
+        <div style="flex:2;min-width:220px">
+          <label>Description</label><br/><input id="x" placeholder="Notes">
+        </div>
+      </div>
+      <button class="btn primary" id="addBtn" style="width:100%;margin-top:8px">Add locally</button>
+      <div class="note" style="margin-top:8px">
+        New items are saved offline immediately and queued in an “outbox”. Press <b>Push</b> to sync.
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:800;margin-bottom:6px">Backup</div>
+      <div class="row">
+        <button class="btn" id="backupBtn">Download backup (JSON)</button>
+        <button class="btn" id="restoreBtn">Restore backup</button>
+      </div>
+      <div class="note" style="margin-top:8px">
+        Offline data lives in this browser. Backups are your safety net.
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <div class="card">
+      <div style="font-weight:800;margin-bottom:6px">Transactions (local view)</div>
+      <div class="note">Your Google Sheet is the main database. This app merge-syncs changes by transaction ID (no full overwrite).</div>
+      <div style="overflow:auto;max-height:72vh;margin-top:8px">
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Person</th><th>Type</th><th>Category</th><th>Description</th><th class="right">Amount</th><th>Updated</th></tr>
+          </thead>
+          <tbody id="tb"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Hidden form for cross-origin POST (bypasses CORS) -->
+<iframe id="postFrame" name="postFrame" style="display:none"></iframe>
+<form id="postForm" method="POST" target="postFrame" style="display:none">
+  <input name="payload" id="postPayload" />
+</form>
+
+<script>
+/* Offline-first + Google Sheets merge-sync
+   Pull: JSONP GET (works on any hosting, avoids CORS)
+   Push: hidden form POST (bypasses CORS). Then we Pull to confirm/merge.
+*/
+const STORE_KEY="rdft_pwa_state_v1";
+const defaultState={txById:{}, lastPullTs:"1970-01-01T00:00:00.000Z", outboxIds:[]};
+let state = JSON.parse(localStorage.getItem(STORE_KEY)||"null") || defaultState;
+state.txById = state.txById || {}; state.outboxIds = state.outboxIds || [];
+
+function save(){ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+function nowIso(){ return new Date().toISOString(); }
+function uuid(){
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{
+    const r=(crypto.getRandomValues(new Uint8Array(1))[0] & 15);
+    const v=c==="x"?r:(r&3|8);
+    return v.toString(16);
+  });
+}
+function setStatus(kind, text){
+  const dot=document.getElementById("dot");
+  dot.className="dot "+(kind==="ok"?"ok":kind==="bad"?"bad":"wait");
+  document.getElementById("status").textContent=text;
+}
+function jsonp(url){
+  return new Promise((resolve,reject)=>{
+    const cb="cb_"+Math.random().toString(16).slice(2);
+    const s=document.createElement("script");
+    const sep=url.includes("?")?"&":"?";
+    s.src=url+sep+"callback="+cb;
+    window[cb]=(data)=>{ delete window[cb]; s.remove(); resolve(data); };
+    s.onerror=()=>{ delete window[cb]; s.remove(); reject(new Error("JSONP failed")); };
+    document.body.appendChild(s);
+  });
+}
+function getApiUrl(){ return document.getElementById("apiUrl").value.trim(); }
+function getKey(){ return document.getElementById("apiKey").value.trim(); }
+
+function upsertLocal(t){
+  const ex=state.txById[t.id];
+  if (!ex || (ex.updatedAt||"") < (t.updatedAt||"")) state.txById[t.id]=t;
+}
+function listTx(){
+  return Object.values(state.txById).filter(t=>!t.deleted).sort((a,b)=> (a.date<b.date?1:-1));
+}
+function esc(s){return (s||"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");}
+function render(){
+  const tb=document.getElementById("tb");
+  tb.innerHTML="";
+  for (const t of listTx()){
+    const tr=document.createElement("tr");
+    tr.innerHTML = `
+      <td class="mono">${t.date||""}</td>
+      <td>${esc(t.person||"")}</td>
+      <td>${esc(t.type||"")}</td>
+      <td>${esc(t.category||"")}</td>
+      <td>${esc(t.desc||"")}</td>
+      <td class="right mono">₱${Number(t.amount||0).toLocaleString("en-PH",{maximumFractionDigits:2})}</td>
+      <td class="mono muted">${esc((t.updatedAt||"").slice(0,19).replace("T"," "))}</td>
+    `;
+    tb.appendChild(tr);
+  }
+}
+
+async function test(){
+  const url=getApiUrl(), key=getKey();
+  if (!url||!key) return alert("Paste Web App URL + API Key");
+  setStatus("wait","Testing…");
+  try{
+    const res=await jsonp(`${url}?action=ping&key=${encodeURIComponent(key)}`);
+    if (!res.ok) throw new Error(res.error||"Ping failed");
+    setStatus("ok","Connected");
+    document.getElementById("out").textContent = "OK • Sheet: "+(res.sheetUrl||"");
+  }catch(e){
+    setStatus("bad","Connection failed");
+    document.getElementById("out").textContent = e.message;
+  }
+}
+
+async function pull(){
+  const url=getApiUrl(), key=getKey();
+  if (!url||!key) return alert("Paste Web App URL + API Key");
+  setStatus("wait","Pulling…");
+  try{
+    const since=encodeURIComponent(state.lastPullTs || "1970-01-01T00:00:00.000Z");
+    const res=await jsonp(`${url}?action=pullSince&key=${encodeURIComponent(key)}&since=${since}`);
+    if (!res.ok) throw new Error(res.error||"Pull failed");
+    (res.tx||[]).forEach(upsertLocal);
+    state.lastPullTs = res.serverNow || nowIso();
+    save();
+    setStatus("ok","Synced "+new Date().toLocaleTimeString());
+    render();
+  }catch(e){
+    setStatus("bad","Pull failed");
+    document.getElementById("out").textContent=e.message;
+  }
+}
+
+function push(){
+  const url=getApiUrl(), key=getKey();
+  if (!url||!key) return alert("Paste Web App URL + API Key");
+  if (!state.outboxIds.length) return alert("Nothing to push.");
+  setStatus("wait","Pushing…");
+  const tx = state.outboxIds.map(id=>state.txById[id]).filter(Boolean);
+  const payload = { action:"upsert", key, tx };
+
+  const form=document.getElementById("postForm");
+  const inp=document.getElementById("postPayload");
+  form.action=url;
+  inp.value=JSON.stringify(payload);
+  form.submit();
+
+  state.outboxIds = [];
+  save();
+  setTimeout(()=>pull(), 1200);
+}
+
+function addLocal(){
+  const t={
+    id: uuid(),
+    date: document.getElementById("d").value || new Date().toISOString().slice(0,10),
+    person: document.getElementById("p").value,
+    type: document.getElementById("t").value,
+    category: (document.getElementById("c").value||"Uncategorized").trim() || "Uncategorized",
+    amount: Number(document.getElementById("a").value||0),
+    desc: (document.getElementById("x").value||"").trim(),
+    updatedAt: nowIso(),
+    deleted:false
+  };
+  state.txById[t.id]=t;
+  if (!state.outboxIds.includes(t.id)) state.outboxIds.push(t.id);
+  save();
+  render();
+  document.getElementById("a").value="";
+  document.getElementById("x").value="";
+}
+
+function backup(){
+  const blob = new Blob([JSON.stringify(state,null,2)], {type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`rdft-backup-${new Date().toISOString().slice(0,10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function restore(){
+  const inp=document.createElement("input");
+  inp.type="file"; inp.accept="application/json";
+  inp.onchange=async()=>{
+    const f=inp.files[0]; if(!f) return;
+    const txt=await f.text();
+    try{
+      const obj=JSON.parse(txt);
+      if (!obj || !obj.txById) return alert("Invalid backup.");
+      state=obj; state.outboxIds = state.outboxIds || [];
+      save(); render();
+      alert("Restored.");
+    }catch{ alert("Invalid JSON."); }
+  };
+  inp.click();
+}
+
+let timer=null;
+function startAuto(){
+  const sec=Number(document.getElementById("autoPull").value||0);
+  if (timer) clearInterval(timer);
+  if (sec>0){
+    timer=setInterval(()=>{ if (navigator.onLine) pull(); }, sec*1000);
+  }
+}
+
+document.getElementById("testBtn").addEventListener("click", test);
+document.getElementById("pullBtn").addEventListener("click", pull);
+document.getElementById("pushBtn").addEventListener("click", push);
+document.getElementById("addBtn").addEventListener("click", addLocal);
+document.getElementById("autoPull").addEventListener("change", startAuto);
+document.getElementById("backupBtn").addEventListener("click", backup);
+document.getElementById("restoreBtn").addEventListener("click", restore);
+
+document.getElementById("d").value = new Date().toISOString().slice(0,10);
+render();
+startAuto();
+
+// Register service worker (PWA offline shell)
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", async () => {
+    try { await navigator.serviceWorker.register("./sw.js"); } catch(e){}
+  });
+}
+</script>
+</body>
+</html>
